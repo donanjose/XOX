@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Textured XOX | Pinky Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        /* --- CSS Reset & Custom Properties --- */
+        :root {
+            /* Pink Theme Variables */
+            --color-x: #ff0844; /* Deep vibrant pink for X */
+            --color-o: #ffffff; /* Pure glowing white for O */
+            --color-text: #ffffff;
+            
+            /* Frosted Glass over Pink */
+            --glass-bg: rgba(255, 255, 255, 0.15);
+            --glass-border: rgba(255, 255, 255, 0.3);
+            --glass-shadow: 0 8px 32px 0 rgba(255, 105, 180, 0.25); /* Pink tinted shadow */
+            
+            --cell-bg: rgba(255, 255, 255, 0.12);
+            --cell-hover: rgba(255, 255, 255, 0.25);
+            
+            --font-primary: 'Poppins', sans-serif;
+            --transition-speed: 0.3s;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+
+        body {
+            font-family: var(--font-primary);
+            color: var(--color-text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* Dreamy Pink Gradient */
+            background: linear-gradient(-45deg, #ff9a9e, #fecfef, #fbc2eb, #ff758c);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            overflow: hidden;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* --- Canvas Background --- */
+        #particle-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* --- Glassmorphism UI --- */
+        .glass-panel {
+            position: relative;
+            z-index: 10;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: var(--glass-shadow);
+            width: 90%;
+            max-width: 450px;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            animation: slideUpFade 0.8s ease forwards;
+        }
+
+        @keyframes slideUpFade {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* --- Header & Controls --- */
+        h1 {
+            text-align: center;
+            font-size: 2rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #ffffff;
+            text-shadow: 0 2px 10px rgba(255, 255, 255, 0.4);
+            margin-bottom: 0.5rem;
+        }
+
+        .toggle-group {
+            display: flex;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 30px;
+            padding: 5px;
+            margin-bottom: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .toggle-btn {
+            flex: 1;
+            padding: 10px;
+            background: transparent;
+            border: none;
+            color: var(--color-text);
+            border-radius: 25px;
+            cursor: pointer;
+            transition: var(--transition-speed);
+            font-weight: 400;
+            font-size: 0.9rem;
+        }
+
+        .toggle-btn.active {
+            background: rgba(255, 255, 255, 0.3);
+            box-shadow: 0 2px 10px rgba(255, 105, 180, 0.2);
+            font-weight: 600;
+        }
+
+        #difficulty-selector {
+            display: none;
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- Scoreboard --- */
+        .scoreboard {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .score-card { display: flex; flex-direction: column; align-items: center; }
+        .score-label { font-size: 0.8rem; text-transform: uppercase; opacity: 0.9; letter-spacing: 1px;}
+        .score-value { font-size: 1.8rem; font-weight: 600; text-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .score-x { color: var(--color-x); }
+        .score-o { color: var(--color-o); }
+
+        /* --- Game Board --- */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: var(--cell-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 4rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: inset 0 0 10px rgba(255,255,255,0.05);
+        }
+
+        .cell:hover:not(.occupied) {
+            background: var(--cell-hover);
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: inset 0 0 20px rgba(255,255,255,0.1), 0 5px 15px rgba(255, 105, 180, 0.3);
+        }
+
+        .cell.x { color: var(--color-x); text-shadow: 0 0 20px rgba(255, 8, 68, 0.8); }
+        .cell.o { color: var(--color-o); text-shadow: 0 0 20px rgba(255, 255, 255, 0.9); }
+
+        .cell.winning-cell {
+            background: rgba(255, 255, 255, 0.4);
+            animation: winPulse 1s infinite alternate;
+            border-color: #ffffff;
+        }
+
+        @keyframes winPulse {
+            0% { transform: scale(1); box-shadow: 0 0 10px rgba(255,255,255,0.3); }
+            100% { transform: scale(1.05); box-shadow: 0 0 30px rgba(255,255,255,0.8); }
+        }
+
+        /* --- Footer Controls --- */
+        .status-display {
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: 600;
+            letter-spacing: 1px;
+            min-height: 1.5em;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .action-btns {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: var(--transition-speed);
+        }
+
+        .btn-primary {
+            background: rgba(255, 255, 255, 0.25);
+            border: 1px solid var(--glass-border);
+            color: var(--color-text);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .btn-primary:hover {
+            background: rgba(255, 255, 255, 0.4);
+            box-shadow: 0 4px 15px rgba(255, 105, 180, 0.3);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.8);
+            font-size: 0.8rem;
+        }
+        .btn-secondary:hover { color: #ffffff; text-shadow: 0 0 5px #fff; }
+
+        /* --- Lovable Signature --- */
+        .lovable-signature {
+            position: fixed;
+            bottom: 25px;
+            right: 35px;
+            font-family: 'Caveat', cursive;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.7);
+            z-index: 20;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-shadow: 0 2px 4px rgba(255, 105, 180, 0.3);
+        }
+
+        .lovable-signature:hover {
+            color: rgba(255, 255, 255, 1);
+            transform: scale(1.05) rotate(-3deg);
+            text-shadow: 0 2px 8px rgba(255, 255, 255, 0.6);
+        }
+
+        @media (max-width: 480px) {
+            .glass-panel { padding: 1.5rem; width: 95%; }
+            .cell { font-size: 3rem; }
+            .lovable-signature { bottom: 15px; right: 20px; font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="particle-canvas"></canvas>
+
+    <main class="glass-panel">
+        <header>
+            <h1>Tic-Tac-Toe</h1>
+            
+            <div class="toggle-group" id="mode-selector">
+                <button class="toggle-btn active" onclick="setMode('friend', this)">Vs Friend</button>
+                <button class="toggle-btn" onclick="setMode('robot', this)">Vs Robot</button>
+            </div>
+
+            <div class="toggle-group" id="difficulty-selector">
+                <button class="toggle-btn diff-btn" onclick="setDifficulty('easy', this)">Easy</button>
+                <button class="toggle-btn diff-btn active" onclick="setDifficulty('medium', this)">Medium</button>
+                <button class="toggle-btn diff-btn" onclick="setDifficulty('hard', this)">Unbeatable</button>
+            </div>
+
+            <div class="scoreboard">
+                <div class="score-card score-x">
+                    <span class="score-label">Player X</span>
+                    <strong class="score-value" id="score-x">0</strong>
+                </div>
+                <div class="score-card score-o">
+                    <span class="score-label" id="label-o">Player O</span>
+                    <strong class="score-value" id="score-o">0</strong>
+                </div>
+            </div>
+        </header>
+
+        <div class="board" id="board">
+            </div>
+
+        <div class="status-display" id="status-text">System Initializing...</div>
+
+        <div class="action-btns">
+            <button class="btn btn-primary" onclick="resetBoard()">Reset Board</button>
+            <button class="btn btn-secondary" onclick="clearData()">Clear Data</button>
+        </div>
+    </main>
+
+    <div class="lovable-signature">Prompted by her brother</div>
+
+    <script>
+        // ==========================================
+        // 1. SAFE PROCEDURAL AUDIO ENGINE
+        // ==========================================
+        let audioCtx;
+        
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(frequency, type, duration, vol) {
+            initAudio();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.type = type;
+            oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + duration);
+        }
+
+        const SFX = {
+            click: () => playTone(600, 'sine', 0.1, 0.1),
+            win: () => { playTone(400, 'square', 0.1, 0.1); setTimeout(() => playTone(600, 'square', 0.2, 0.1), 100); },
+            tie: () => playTone(200, 'sawtooth', 0.3, 0.1)
+        };
+
+        function triggerHaptic() {
+            if (navigator.vibrate) {
+                try { navigator.vibrate(40); } catch(e) {}
+            }
+        }
+
+        // ==========================================
+        // 2. CANVAS BUBBLE PARTICLE SYSTEM
+        // ==========================================
+        class BubbleEngine {
+            constructor() {
+                this.canvas = document.getElementById('particle-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.particles = [];
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                for(let i=0; i<30; i++) this.particles.push(this.createParticle(true));
+                this.animate();
+            }
+            resize() { 
+                this.canvas.width = window.innerWidth; 
+                this.canvas.height = window.innerHeight; 
+            }
+            createParticle(initial = false) {
+                return {
+                    x: Math.random() * this.canvas.width,
+                    y: initial ? Math.random() * this.canvas.height : this.canvas.height + 50,
+                    r: Math.random() * 30 + 10,
+                    dx: (Math.random() - 0.5) * 0.5,
+                    dy: Math.random() * 1.5 + 0.5,
+                    opacity: Math.random() * 0.2 + 0.1 // Slightly more opaque for pink bg
+                };
+            }
+            animate() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                this.particles.forEach((p, index) => {
+                    p.x += p.dx; p.y -= p.dy;
+                    p.x += Math.sin(p.y * 0.02) * 0.5; // Wobble texture
+                    
+                    this.ctx.beginPath();
+                    this.ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    this.ctx.fillStyle = `rgba(255,255,255,${p.opacity})`;
+                    this.ctx.fill();
+                    this.ctx.strokeStyle = `rgba(255,255,255,${p.opacity + 0.1})`;
+                    this.ctx.stroke();
+
+                    if (p.y + p.r < 0) this.particles[index] = this.createParticle();
+                });
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+        new BubbleEngine();
+
+        // ==========================================
+        // 3. CORE GAME LOGIC & STATE MANAGEMENT
+        // ==========================================
+        let board = Array(9).fill('');
+        let currentPlayer = 'X';
+        let gameActive = true;
+        let mode = 'friend'; 
+        let aiDifficulty = 'medium'; 
+        
+        // Safe Local Storage logic
+        let scores = { X: 0, O: 0 };
+        try {
+            const savedData = localStorage.getItem('xox_pink_scores');
+            if (savedData) scores = JSON.parse(savedData);
+        } catch(e) { console.warn("Local storage is disabled."); }
+        
+        const winConditions = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        
+        // DOM Elements
+        const boardEl = document.getElementById('board');
+        const statusEl = document.getElementById('status-text');
+        const diffSelector = document.getElementById('difficulty-selector');
+
+        // Initialize Board HTML dynamically
+        for(let i=0; i<9; i++) {
+            let cell = document.createElement('div');
+            cell.className = 'cell';
+            cell.onclick = () => handleCellClick(i);
+            boardEl.appendChild(cell);
+        }
+        const cells = document.querySelectorAll('.cell');
+
+        function updateScoreUI() {
+            document.getElementById('score-x').innerText = scores.X;
+            document.getElementById('score-o').innerText = scores.O;
+        }
+        updateScoreUI();
+
+        // --- UI Interactions ---
+        function setMode(selectedMode, btnElement) {
+            SFX.click(); triggerHaptic();
+            mode = selectedMode;
+            document.querySelectorAll('#mode-selector .toggle-btn').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+            
+            document.getElementById('label-o').innerText = mode === 'robot' ? 'Robot' : 'Player O';
+            diffSelector.style.display = mode === 'robot' ? 'flex' : 'none';
+            resetBoard();
+        }
+
+        function setDifficulty(level, btnElement) {
+            SFX.click(); triggerHaptic();
+            aiDifficulty = level;
+            document.querySelectorAll('.diff-btn').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+            resetBoard();
+        }
+
+        function saveScores() {
+            try {
+                localStorage.setItem('xox_pink_scores', JSON.stringify(scores));
+            } catch(e) {} // Fails silently if storage is blocked
+        }
+
+        function clearData() {
+            SFX.click();
+            scores = { X: 0, O: 0 };
+            saveScores();
+            updateScoreUI();
+        }
+
+        function resetBoard() {
+            board = Array(9).fill('');
+            currentPlayer = 'X';
+            gameActive = true;
+            statusEl.innerText = "Player X's Turn";
+            cells.forEach(c => { c.innerText = ''; c.className = 'cell'; });
+        }
+
+        // --- Gameplay Mechanics ---
+        function handleCellClick(index) {
+            if (board[index] !== '' || !gameActive) return;
+            
+            makeMove(index, currentPlayer);
+            
+            if (gameActive && mode === 'robot' && currentPlayer === 'O') {
+                statusEl.innerText = "Robot is thinking...";
+                setTimeout(triggerRobotMove, 600); // Artificial texture delay
+            }
+        }
+
+        function makeMove(index, player) {
+            board[index] = player;
+            cells[index].innerText = player;
+            cells[index].classList.add('occupied', player.toLowerCase());
+            SFX.click(); triggerHaptic();
+            checkResult();
+            
+            if(gameActive) {
+                currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+                statusEl.innerText = mode === 'robot' && currentPlayer === 'O' 
+                    ? "Robot is thinking..." 
+                    : `Player ${currentPlayer}'s Turn`;
+            }
+        }
+
+        function checkResult() {
+            let won = false;
+            let winningCells = [];
+
+            for (let condition of winConditions) {
+                const [a, b, c] = condition;
+                if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                    won = true;
+                    winningCells = condition;
+                    break;
+                }
+            }
+
+            if (won) {
+                SFX.win(); triggerHaptic(); triggerHaptic();
+                statusEl.innerText = `${currentPlayer === 'X' ? 'Player X' : (mode==='robot'?'Robot':'Player O')} Wins!`;
+                gameActive = false;
+                scores[currentPlayer]++;
+                saveScores();
+                updateScoreUI();
+                winningCells.forEach(i => cells[i].classList.add('winning-cell'));
+                return;
+            }
+
+            if (!board.includes('')) {
+                SFX.tie();
+                statusEl.innerText = 'Game ends in a Draw!';
+                gameActive = false;
+            }
+        }
+
+        // ==========================================
+        // 4. ROBOT AI & DIFFICULTY LOGIC
+        // ==========================================
+        function triggerRobotMove() {
+            if (!gameActive) return;
+            let moveIndex;
+
+            if (aiDifficulty === 'easy') {
+                moveIndex = getRandomMove();
+            } else if (aiDifficulty === 'medium') {
+                // 40% chance of random mistake, 60% chance of perfect move
+                moveIndex = Math.random() < 0.4 ? getRandomMove() : getMinimaxMove(board);
+            } else {
+                moveIndex = getMinimaxMove(board); // Hard - Unbeatable
+            }
+
+            makeMove(moveIndex, 'O');
+        }
+
+        function getRandomMove() {
+            const emptyIndices = board.map((val, idx) => val === '' ? idx : null).filter(val => val !== null);
+            return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+        }
+
+        // Minimax Algorithm Core
+        function getMinimaxMove(newBoard) {
+            let bestScore = -Infinity;
+            let move = -1;
+            for (let i = 0; i < 9; i++) {
+                if (newBoard[i] === '') {
+                    newBoard[i] = 'O';
+                    let score = minimax(newBoard, 0, false);
+                    newBoard[i] = '';
+                    if (score > bestScore) { bestScore = score; move = i; }
+                }
+            }
+            return move;
+        }
+
+        function checkWinnerForMinimax(b) {
+            for (let cond of winConditions) {
+                if (b[cond[0]] && b[cond[0]] === b[cond[1]] && b[cond[0]] === b[cond[2]]) return b[cond[0]];
+            }
+            return b.includes('') ? null : 'tie';
+        }
+
+        function minimax(b, depth, isMaximizing) {
+            let result = checkWinnerForMinimax(b);
+            if (result === 'O') return 10 - depth;
+            if (result === 'X') return depth - 10;
+            if (result === 'tie') return 0;
+
+            if (isMaximizing) {
+                let bestScore = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (b[i] === '') {
+                        b[i] = 'O';
+                        bestScore = Math.max(minimax(b, depth + 1, false), bestScore);
+                        b[i] = '';
+                    }
+                }
+                return bestScore;
+            } else {
+                let bestScore = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (b[i] === '') {
+                        b[i] = 'X';
+                        bestScore = Math.min(minimax(b, depth + 1, true), bestScore);
+                        b[i] = '';
+                    }
+                }
+                return bestScore;
+            }
+        }
+        
+        // Init state
+        statusEl.innerText = "Player X's Turn";
+    </script>
+</body>
+</html>
